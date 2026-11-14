@@ -1,0 +1,10 @@
+# Terraform working directories (provider binaries, backend cache)
+.terraform/
+
+# State, in case anything is ever run with local state
+*.tfstate
+*.tfstate.*
+
+# Variable files with real values, and crash logs
+*.tfvars
+crash.log

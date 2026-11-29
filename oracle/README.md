@@ -7,12 +7,15 @@ The scripts in `setup/` prepare it for LogMiner-based change data capture.
 ## Run the database
 
 ```bash
+docker volume create oracle-data
+
 docker run -d --name oracle \
   -p 1521:1521 \
-  -e ORACLE_PASSWORD=<sys-password> \
+  -e ORACLE_PWD=<sys-password> \
   -v oracle-data:/opt/oracle/oradata \
   container-registry.oracle.com/database/free:latest-lite
 
+docker exec oracle mkdir -p /opt/oracle/oradata/fra
 ```
 
 Wait for the logs to report that the database is ready before running the scripts.

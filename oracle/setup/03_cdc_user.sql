@@ -1,6 +1,7 @@
 -- Creates the common user Debezium uses for LogMiner.
 -- Run as SYSDBA in the CDB root.
 
+ALTER SESSION SET CONTAINER = CDB$ROOT;
 ACCEPT cdc_password CHAR PROMPT 'Password for C##DBZUSER: ' HIDE
 
 -- 1. Tablespace in the root and in the PDB. A common user's default

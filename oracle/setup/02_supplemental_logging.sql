@@ -1,3 +1,4 @@
 -- Run as SYSDBA in the CDB root
+ALTER SESSION SET CONTAINER = CDB$ROOT;
 ALTER DATABASE ADD SUPPLEMENTAL LOG DATA;
 SELECT supplemental_log_data_min FROM v$database;

@@ -15,3 +15,8 @@ If we want the container to stay up and test more things in the same container w
 kubectl run checkbox -it --image=alpine:3 -- sh -c "apk add --no-cache curl && curl -s kafka-connect.cdc.svc.cluster.local:8083/connector-plugins && sleep infinity"
 ```
 and then exec/enter into the pod later
+
+Another useful testing container could be busybox, where curl doesn't work but nc, telnet works. So helpful in checking networking
+```
+kubectl run checkbox --image=busybox -it --rm -- sh
+```

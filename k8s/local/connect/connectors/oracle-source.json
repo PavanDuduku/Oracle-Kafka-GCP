@@ -1,0 +1,19 @@
+{
+    "connector.class" : "io.debezium.connector.oracle.OracleConnector",
+    "tasks.max" : "1",
+    "database.hostname" : "oracle.cdc.svc.cluster.local",
+    "database.port" : "1521",
+    "database.user" : "c##dbzuser",
+    "database.password" : "${file:/mnt/secrets/oracle/oracle.properties:password}",
+    "database.dbname": "FREE",
+    "database.pdb.name": "FREEPDB1",
+    "topic.prefix" : "oracle",
+    "table.include.list" : "SHOP.CUSTOMERS,SHOP.PRODUCTS,SHOP.ORDERS",
+    "snapshot.mode" : "initial",
+    "log.mining.strategy" : "hybrid",
+    "schema.history.internal.kafka.bootstrap.servers" : "kafka-broker-0.kafka-headless.cdc.svc.cluster.local:9092",
+    "schema.history.internal.kafka.topic": "schema-changes.oracle",
+    "schema.history.internal.store.only.captured.tables.ddl" : "true",
+    "topic.creation.default.replication.factor" : "1",
+    "topic.creation.default.partitions" : "1"
+}

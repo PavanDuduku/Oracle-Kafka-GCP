@@ -69,6 +69,14 @@ spec:
               value: "/usr/share/java,/usr/share/confluent-hub-components"
             - name: KAFKA_HEAP_OPTS
               value: "-Xms512m -Xmx512m"
+            - name: CONNECT_CONFIG_PROVIDERS
+              value: "file"
+            - name: CONNECT_CONFIG_PROVIDERS_FILE_CLASS
+              value: "org.apache.kafka.common.config.provider.FileConfigProvider"
+          volumeMounts:
+            - name: oracle-credentials
+              mountPath: /mnt/secrets/oracle
+              readOnly: true
           resources:
             requests:
               memory: "1Gi"
@@ -78,3 +86,7 @@ spec:
             httpGet:
               path: /
               port: 8083
+      volumes:
+        - name: oracle-credentials
+          secret:
+            secretName: oracle-cdc-credentials

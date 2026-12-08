@@ -67,6 +67,9 @@ CREATE TABLE shop.orders (
 CREATE INDEX idx_orders_customer_id ON shop.orders (customer_id);
 CREATE INDEX idx_orders_product_id  ON shop.orders (product_id);
 
+
 ALTER TABLE shop.customers ADD SUPPLEMENTAL LOG DATA (ALL) COLUMNS;
 ALTER TABLE shop.products  ADD SUPPLEMENTAL LOG DATA (ALL) COLUMNS;
 ALTER TABLE shop.orders    ADD SUPPLEMENTAL LOG DATA (ALL) COLUMNS;
+
+EXIT;

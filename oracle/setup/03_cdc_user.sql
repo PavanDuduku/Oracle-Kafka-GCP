@@ -2,7 +2,8 @@
 -- Run as SYSDBA in the CDB root.
 
 ALTER SESSION SET CONTAINER = CDB$ROOT;
-ACCEPT cdc_password CHAR PROMPT 'Password for C##DBZUSER: ' HIDE
+-- ACCEPT cdc_password CHAR PROMPT 'Password for C##DBZUSER: ' HIDE
+-- above command can be used in interative SQLPlus session to prompt for a password, where later variable can be referred as "&cdc_password".
 
 -- 1. Tablespace in the root and in the PDB. A common user's default
 --    tablespace must exist in every container it uses.
@@ -14,10 +15,11 @@ ALTER SESSION SET CONTAINER = FREEPDB1;
 CREATE TABLESPACE logminer_tbs
   DATAFILE '/opt/oracle/oradata/FREE/FREEPDB1/logminer_tbs.dbf'
   SIZE 25M REUSE AUTOEXTEND ON MAXSIZE UNLIMITED;
+
 ALTER SESSION SET CONTAINER = CDB$ROOT;
 
 -- 2. Common user (c## prefix), present in every container
-CREATE USER c##dbzuser IDENTIFIED BY "&cdc_password"
+CREATE USER c##dbzuser IDENTIFIED BY "dbz"
   DEFAULT TABLESPACE logminer_tbs
   QUOTA UNLIMITED ON logminer_tbs
   CONTAINER = ALL;
@@ -60,3 +62,5 @@ GRANT SELECT ON V_$LOGMNR_PARAMETERS   TO c##dbzuser CONTAINER = ALL;
 GRANT SELECT ON V_$TRANSACTION         TO c##dbzuser CONTAINER = ALL;
 GRANT SELECT ON V_$MYSTAT              TO c##dbzuser CONTAINER = ALL;
 GRANT SELECT ON V_$STATNAME            TO c##dbzuser CONTAINER = ALL;
+
+EXIT;

@@ -56,5 +56,3 @@ spec:
             httpGet:
               path: /subjects
               port: 8081
-
-            

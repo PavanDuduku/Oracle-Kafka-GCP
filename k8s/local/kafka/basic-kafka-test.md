@@ -27,9 +27,3 @@ kubectl exec -it kafka-broker-0 -- kafka-topics \
   --bootstrap-server kafka-broker-0.kafka-headless.cdc.svc.cluster.local:9092 \
   --delete --topic cdc-smoke-test
 ```
-
-
-Note: During Dev/Test, when tearing down all objects, remember to empty the directory used for PV. Below command can be used after entering into directory
-```
-ls | xargs rm -rf
-```

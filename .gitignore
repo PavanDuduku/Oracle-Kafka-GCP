@@ -8,3 +8,5 @@
 # Variable files with real values, and crash logs
 *.tfvars
 crash.log
+
+.DS_Store

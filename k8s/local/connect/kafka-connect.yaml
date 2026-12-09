@@ -20,6 +20,8 @@ metadata:
   namespace: cdc
 spec:
   replicas: 1
+  strategy:
+    type: Recreate # As rolling update is throtting my local machine.
   selector:
     matchLabels:
       app: kafka-connect
@@ -31,7 +33,7 @@ spec:
       enableServiceLinks: false
       containers:
         - name: kafka-connect
-          image: cdc-kafka-connect:0.1.0 # This is a custom image built using the Dockerfile in the 'root/connect-image' directory of this repo, which has Debezium Oracle connector plugin installed.
+          image: cdc-kafka-connect:0.1.0 # Custom image built from connect-image/Dockerfile, with the Debezium Oracle connector (plus Oracle JDBC driver) and the BigQuery sink connector.
           ports:
             - containerPort: 8083
           env:
@@ -77,6 +79,9 @@ spec:
             - name: oracle-credentials
               mountPath: /mnt/secrets/oracle
               readOnly: true
+            - name: bq-sink-credentials
+              mountPath: /mnt/secrets/gcp
+              readOnly: true
           resources:
             requests:
               memory: "1Gi"
@@ -90,3 +95,6 @@ spec:
         - name: oracle-credentials
           secret:
             secretName: oracle-cdc-credentials
+        - name: bq-sink-credentials
+          secret:
+            secretName: bq-sink-credentials

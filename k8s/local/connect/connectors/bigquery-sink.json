@@ -1,0 +1,26 @@
+{
+    "connector.class": "com.wepay.kafka.connect.bigquery.BigQuerySinkConnector",
+    "tasks.max": "1",
+
+    "topics.regex": "oracle\\.SHOP\\..*",
+
+    "project": "learned-pact-417512",
+    "defaultDataset": "oracle_replica",
+    "keySource": "FILE",
+    "keyfile": "/mnt/secrets/gcp/bq-sink-key.json",
+
+    "autoCreateTables": "true",
+    "sanitizeTopics": "true",
+    "allowNewBigQueryFields": "true",
+    "allowBigQueryRequiredFieldRelaxation": "true",
+    "bigQueryPartitionDecorator": "false",
+
+    "upsertEnabled": "true",
+    "deleteEnabled": "true",
+    "kafkaKeyFieldName": "kafkakey",
+    "mergeIntervalMs": "30000",
+
+    "transforms": "unwrap",
+    "transforms.unwrap.type": "io.debezium.transforms.ExtractNewRecordState",
+    "transforms.unwrap.delete.tombstone.handling.mode": "tombstone"
+}

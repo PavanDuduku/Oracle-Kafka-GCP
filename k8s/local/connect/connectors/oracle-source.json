@@ -15,5 +15,6 @@
     "schema.history.internal.kafka.topic": "schema-changes.oracle",
     "schema.history.internal.store.only.captured.tables.ddl" : "true",
     "topic.creation.default.replication.factor" : "1",
-    "topic.creation.default.partitions" : "1"
+    "topic.creation.default.partitions" : "1",
+    "time.precision.mode": "connect"
 }

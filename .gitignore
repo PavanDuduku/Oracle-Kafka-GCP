@@ -10,3 +10,6 @@
 crash.log
 
 .DS_Store
+
+# Service account keys, in case one is ever copied into the repository
+*-key.json

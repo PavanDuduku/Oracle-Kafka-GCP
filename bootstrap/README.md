@@ -9,8 +9,8 @@ It is created once, by hand, with the commands below.
   Deleting an environment project never deletes its state.
 - One bucket per environment, named `<environment-project-id>-tfstate`.
   This limits the blast radius and allows per-environment access for CI.
-- Buckets are versioned, private and IAM-only. Old versions are cleaned up by lifecycle rules,
-  and soft delete covers accidental deletion.
+- Buckets are versioned, private and IAM-only. Lifecycle rules that limit old versions were set
+  in the console and are not scripted here. Soft delete covers accidental deletion.
 
 ## Create a state bucket
 

@@ -1,3 +1,5 @@
+# Kafka Connect smoke test
+
 Check that both connector plugins loaded (from a test pod, see [Testing inside the cluster](../README.md#testing-inside-the-cluster)):
 
 ```

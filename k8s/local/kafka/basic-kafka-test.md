@@ -1,3 +1,7 @@
+# Kafka smoke test
+
+Run from the host. Creates a topic, writes and reads one message, then deletes the topic.
+
 Create a Test topic
 ```  
 kubectl exec -it kafka-broker-0 -- kafka-topics \

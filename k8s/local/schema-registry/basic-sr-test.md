@@ -1,3 +1,5 @@
+# Schema Registry smoke test
+
 To smoke test Schema registry: (I used alpine with curl in a 'checkbox' pod, check [`testing-inside-the-cluster`](../README.md#testing-inside-the-cluster))
 ```bash
 curl schema-registry.cdc.svc.cluster.local:8081/subjects        # expect []

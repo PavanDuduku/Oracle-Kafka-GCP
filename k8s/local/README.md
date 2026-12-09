@@ -1,8 +1,10 @@
 # Local Kubernetes stack
 
 The Kafka side of the CDC pipeline, running on Docker Desktop's single-node Kubernetes cluster:
-a single-node Kafka broker in KRaft mode, Schema Registry, and Kafka Connect with the Debezium
-Oracle connector. Oracle itself runs outside the cluster, in Docker (see [`oracle/`](../../oracle/README.md)).
+a single-node Kafka broker in KRaft mode, Schema Registry, and Kafka Connect running two
+connectors, the Debezium Oracle source and the BigQuery sink. Oracle itself runs outside the
+cluster, in Docker (see [`oracle/`](../../oracle/README.md)), and the sink writes to a BigQuery
+dataset (see [`gcp/`](../../gcp/README.md)).
 
 ```
 k8s/local/
@@ -16,20 +18,24 @@ k8s/local/
 └── connect/
     ├── kafka-connect.yaml       Service and Deployment (custom image)
     └── connectors/
-        └── oracle-source.json   Debezium Oracle connector config
+        ├── oracle-source.json   Debezium Oracle source connector config
+        └── bigquery-sink.json   BigQuery sink connector config
 ```
 
 ```
  Oracle container (Docker, port 1521 on the host)
         ▲
         │  host.docker.internal:1521
- ┌──────┼───────────────────────────────────── namespace cdc ─┐
- │  Service "oracle" (ExternalName)                           │
- │        ▲                                                   │
- │  Kafka Connect ──────► Kafka broker (KRaft, combined)      │
- │        │                      ▲                            │
- │        └────► Schema Registry ┘                            │
- └────────────────────────────────────────────────────────────┘
+ ┌──────┼───────────────────────────────────────────── namespace cdc ─┐
+ │  Service "oracle" (ExternalName)                                   │
+ │        ▲                                                           │
+ │  Kafka Connect                                                     │
+ │   ├─ oracle-source ──────► Kafka broker (KRaft, combined)          │
+ │   └─ bigquery-sink ◄─────┘        ▲                                │
+ │        │   └────────► Schema Registry (both connectors)            │
+ └────────┼───────────────────────────────────────────────────────────┘
+          ▼
+   BigQuery dataset (Google Cloud)
 ```
 
 ## Prerequisites
@@ -37,6 +43,7 @@ k8s/local/
 - Docker Desktop with Kubernetes enabled, and `kubectl config current-context` showing `docker-desktop`
 - Docker Desktop memory set to about 6 GB (Oracle takes about 1.5 to 2 GB, the stack below about 2.5 GB)
 - Oracle running and set up as described in [`oracle/README.md`](../../oracle/README.md)
+- The BigQuery dataset, service account and key from [`gcp/README.md`](../../gcp/README.md)
 - The folder used by the Kafka PersistentVolume exists on the host (see `kafka/kafka-pv.yaml`)
 
 ## Bring the stack up
@@ -73,15 +80,17 @@ For smoke test, see [`schema-registry/basic-sr-test.md`](schema-registry/basic-s
 
 **4. Kafka Connect**
 
-**Important**: Build the [custom image](#the-custom-kafka-connect-image) and create the [Oracle password Secret](#the-oracle-password-secret) first, then:
+**Important**: build the [custom image](#the-custom-kafka-connect-image) and create **both**
+[Secrets](#secrets) first. The Deployment mounts them, so the pod stays in `ContainerCreating`
+until they exist. Then:
 
 ```bash
 kubectl apply -f connect/kafka-connect.yaml
 kubectl rollout status deployment/kafka-connect
 ```
-Check if connector binaries are loaded [`connect/basic-connect-test.md`](connect/basic-connect-test.md)
+Check the connector plugins loaded: [`connect/basic-connect-test.md`](connect/basic-connect-test.md)
 
-**5. The Debezium connector**
+**5. The connectors**
 
 Connect's REST API is reached through a port-forward. `PUT .../config` creates the connector or
 updates it, so it is safe to run again after editing the file:
@@ -99,8 +108,20 @@ curl -X PUT -H "Content-Type: application/json" \
 curl -s localhost:8083/connectors/oracle-source/status
 ```
 
-The connector and its task should both be `RUNNING`. Day-to-day start, stop and pause routines are
-in [`docs/operations.md`](../../docs/operations.md).
+Wait until the snapshot has finished (the topic message counts in
+[`docs/verify-cdc.md`](../../docs/verify-cdc.md#1-the-snapshot)), then deploy the sink the same way:
+
+```bash
+curl -X PUT -H "Content-Type: application/json" \
+  --data @connect/connectors/bigquery-sink.json \
+  localhost:8083/connectors/bigquery-sink/config
+
+curl -s localhost:8083/connectors/bigquery-sink/status
+```
+
+Each connector and its task should be `RUNNING`. The sink creates the tables in BigQuery itself.
+Day-to-day start, stop and pause routines are in [`docs/operations.md`](../../docs/operations.md),
+and connector operations in [`docs/kafka-operations.md`](../../docs/kafka-operations.md).
 
 ## The Oracle Service
 
@@ -133,9 +154,19 @@ Because Kafka advertises a cluster DNS name, clients outside the cluster cannot 
 through a port-forward: the first connection works, then the client is told to use an address it
 cannot resolve. Reaching Kafka from outside needs a second listener with its own advertised address.
 
-## The Oracle password Secret
+## Secrets
 
-The connector's config is stored in plain text in the `_connect-configs` topic and returned by the
+Kafka Connect needs two credentials, each kept in a Kubernetes Secret, created by command rather
+than from a committed file, and mounted read-only as files:
+
+| Secret | Contents | Mounted at | Used by |
+|---|---|---|---|
+| `oracle-cdc-credentials` | `oracle.properties` with the `c##dbzuser` password | `/mnt/secrets/oracle` | `oracle-source` |
+| `bq-sink-credentials` | `bq-sink-key.json`, the service account key | `/mnt/secrets/gcp` | `bigquery-sink` |
+
+### The Oracle password
+
+A connector's config is stored in plain text in the `_connect-configs` topic and returned by the
 REST API, so the password never appears in it. Three pieces work together:
 
 1. **A Secret holding a properties file.** The key becomes the file name, the value its contents.
@@ -167,6 +198,19 @@ REST API, so the password never appears in it. Three pieces work together:
 Without step 3, the placeholder is passed to Oracle as the literal password, and the connector
 fails with ORA-01017. To change the password, update the Secret and restart the connector.
 
+### The BigQuery key
+
+Created from the key file as described in [`gcp/README.md`](../../gcp/README.md#commands):
+
+```bash
+kubectl create secret generic bq-sink-credentials \
+  --from-file=bq-sink-key.json="$HOME/secure/bq-sink-key.json"
+```
+
+The sink reads the file directly: `keySource` is `FILE` and `keyfile` is
+`/mnt/secrets/gcp/bq-sink-key.json` in `bigquery-sink.json`, so no config provider is needed. The
+key name in the Secret becomes the file name, so the two must match.
+
 ## The custom Kafka Connect image
 
 The base `confluentinc/cp-kafka-connect` image ships without the connectors this pipeline needs.
@@ -174,7 +218,7 @@ The base `confluentinc/cp-kafka-connect` image ships without the connectors this
 
 - **Download stage:** fetches the Debezium Oracle connector plugin and Oracle's JDBC driver
   (`ojdbc17`) from Maven Central, with both versions as build arguments.
-- **Hub stage:** installs the BigQuery sink connector with `confluent-hub`, for later use.
+- **Hub stage:** installs the BigQuery sink connector with `confluent-hub`.
 - **Final stage:** the same Confluent base image, with both plugins copied into
   `/usr/share/confluent-hub-components`. The download tools never reach the final image.
 
@@ -209,6 +253,10 @@ update `kafka-connect.yaml`: with the same tag, a pod could keep running the old
   | Kafka Connect | 512 MB | 1Gi |
 
   These are starting values, to be revised from measurements.
+- **Connect uses the `Recreate` update strategy.** A rolling update starts the new pod before
+  stopping the old one, and two 1 GiB Connect pods do not fit alongside the rest on a laptop.
+  `Recreate` stops the old pod first, at the cost of a short gap; the connectors resume from their
+  saved offsets.
 
 ## Testing inside the cluster
 
@@ -244,6 +292,7 @@ nc -zv oracle 1521
 Remove components in the reverse order they were created:
 
 ```bash
+curl -X DELETE localhost:8083/connectors/bigquery-sink
 curl -X DELETE localhost:8083/connectors/oracle-source
 kubectl delete -f connect/kafka-connect.yaml
 kubectl delete -f schema-registry/
@@ -265,8 +314,9 @@ the wrong folder by mistake. A clean start is needed when changing `CLUSTER_ID`,
 writes into the data folder on first start and checks on every start after.
 
 Wiping Kafka also wipes everything stored in its topics: Schema Registry's schemas and Connect's
-connector configs and offsets. The connector then needs deploying again, and takes a new snapshot
-of the Oracle tables.
+connector configs and offsets. Both connectors then need deploying again: the source takes a new
+snapshot of the Oracle tables, and the sink reads the new topics from the beginning. The Secrets
+and the BigQuery tables are not affected.
 
 **If the PersistentVolumeClaim stays `Pending` after reapplying**, the PersistentVolume is probably
 in `Released` state: a `Retain` volume keeps a reference to its old claim and will not bind to a

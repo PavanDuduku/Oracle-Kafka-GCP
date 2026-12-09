@@ -47,9 +47,11 @@ Run in order. They are not idempotent: run them once against a fresh database.
 |---|---|---|
 | `01_archivelog.sql` | SYSDBA, CDB root | Checks ARCHIVELOG mode and writes archive logs to `/opt/oracle/oradata/arch`. No restart |
 | `02_supplemental_logging.sql` | SYSDBA, CDB root | Turns on minimal supplemental logging for the database |
-| `03_cdc_user.sql` | SYSDBA, CDB root | Creates the common user `c##dbzuser`, its tablespace and the LogMiner grants. Prompts for the password |
+| `03_cdc_user.sql` | SYSDBA, CDB root | Creates the common user `c##dbzuser`, its tablespace and the LogMiner grants |
 | `04_schema.sql` | SYSDBA (switches to `FREEPDB1`) | Creates the `shop` user and tables, with all-column supplemental logging and foreign key indexes |
 | `05_seed_data.sql` | `shop`, `FREEPDB1` | Loads 200 products, 5,000 customers and 20,000 orders as history for the initial snapshot |
+
+Run from the `oracle/` folder, so `setup` is found:
 
 ```bash
 docker cp setup oracle:/tmp/
@@ -79,9 +81,20 @@ SELECT owner, table_name, log_group_type FROM dba_log_groups WHERE owner = 'SHOP
 SELECT COUNT(*) FROM shop.orders;
 ```
 
-Expect `Archive Mode` with the destination `/opt/oracle/oradata/arch`, `ARCHIVELOG` with minimal
-supplemental logging `YES`, a common CDC user, `ALL COLUMN LOGGING` on all three tables, and
-20,000 orders.
+Expect `ARCHIVELOG` with minimal supplemental logging `YES`, a common CDC user,
+`ALL COLUMN LOGGING` on all three tables, and 20,000 orders.
+
+`ARCHIVE LOG LIST` can still show `USE_DB_RECOVERY_FILE_DEST` for the destination, depending on
+the client and when it was run. The reliable check is the destination Oracle actually uses:
+
+```sql
+SELECT dest_id, status, destination, error FROM v$archive_dest WHERE status <> 'INACTIVE';
+```
+
+Expect one `VALID` row for `/opt/oracle/oradata/arch`.
+
+`troubleshoot/miscellaneous.sql` holds a few queries that help when moving between the CDB root and
+the pluggable database: the current container, the PDBs and their open mode, and tablespaces.
 
 ## Archive log housekeeping
 
@@ -155,4 +168,7 @@ CDC connector has not yet read.
   to the tables that need it. Any new table added to capture needs it too.
 - **The CDC user's grants** follow Debezium's Oracle setup guide. `SELECT ANY TABLE` and
   `FLASHBACK ANY TABLE` are broad; a production setup could grant them per table instead.
-- **The `shop` password** in `04_schema.sql` is a lab-only value.
+- **Passwords** in `03_cdc_user.sql` (`c##dbzuser`) and `04_schema.sql` (`shop`) are lab-only
+  values. The `c##dbzuser` password must match the one in the `oracle-cdc-credentials` Kubernetes
+  Secret (see [`k8s/local/README.md`](../k8s/local/README.md#secrets)), or the source connector
+  fails with ORA-01017.
